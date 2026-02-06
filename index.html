@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" id="meta-description" content="">
+    <!-- 移动端全屏优化 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title id="page-title"></title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- MediaPipe Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <!-- 摄像头视频元素（隐藏，仅供 MediaPipe 使用） -->
+    <video class="input_video" aria-hidden="true"></video>
+
+    <!-- ========== 背景特效层 ========== -->
+    <div class="bg fx-aurora" aria-hidden="true"></div>
+    <div class="bg fx-grid" aria-hidden="true"></div>
+    <div class="bg fx-vignette" aria-hidden="true"></div>
+
+    <!-- ========== 核心内容层 ========== -->
+    <main class="container">
+        <!-- 祝福语区域 -->
+        <section id="blessing-container" class="hidden" aria-live="polite">
+            <h2 class="neon-text" id="blessing-title"></h2>
+            <p class="neon-subtext" id="blessing-subtitle"></p>
+        </section>
+
+        <!-- 操作提示 -->
+        <div id="instruction" class="instruction" role="status" aria-live="polite">
+        </div>
+    </main>
+
+    <!-- ========== Canvas 画布层 ========== -->
+    <!-- 蛋糕画布 -->
+    <canvas class="cake_canvas" id="cake-canvas" aria-hidden="true"></canvas>
+    <!-- 特效画布（粒子、火焰、光标） -->
+    <canvas class="output_canvas" id="effect-canvas" aria-hidden="true"></canvas>
+
+    <!-- 配置文件（个人信息 & 特效参数） -->
+    <script src="config.js"></script>
+    <!-- Main Script -->
+    <script src="script.js"></script>
+</body>
+</html>
