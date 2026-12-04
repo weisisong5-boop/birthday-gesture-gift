@@ -17,16 +17,19 @@ const SITE_CONFIG = {
     // =========================================================================
 
     // 网站标题（浏览器标签页显示）
-    siteTitle: 'XX生日快乐',
+    siteTitle: '生日快乐',
 
     // 网站描述（SEO / 分享预览）
-    siteDescription: 'A birthday surprise made with love',
+    siteDescription: '一份送给朋友的生日祝福',
 
-    // 祝福语主标题
-    blessingTitle: '祝你生日快乐',
-
-    // 祝福语副标题
-    blessingSubtitle: '新的一岁，愿你一切顺利！',
+    // 生日卡片。日期格式为 YYYY-MM-DD，正文用 \n\n 分段。
+    blessing: {
+        recipient: '亲爱的朋友',
+        birthdayDate: '2026-12-05',
+        title: '生日快乐',
+        message: '愿新的一岁，忙碌时有余裕，闲下来也能安心享受自己的时间。\n\n愿你常遇到值得期待的小事，也有勇气去做那些想了很久的事。',
+        signature: '你的朋友',
+    },
 
     // 蛋糕图片路径（支持相对路径或 URL）
     cakeImageSrc: 'cake.png',

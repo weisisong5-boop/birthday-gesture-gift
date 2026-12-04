@@ -866,7 +866,7 @@ const MediaPipeModule = {
     init() {
         this.hands = new Hands({
             locateFile: (file) => {
-                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+                return new URL(`./vendor/mediapipe/hands/${file}`, document.baseURI).href;
             },
         });
 
@@ -931,12 +931,34 @@ const MediaPipeModule = {
 // 12. 应用启动
 // =============================================================================
 
+function populateBlessing() {
+    const { recipient, birthdayDate, title, message, signature } = _cfg.blessing || {};
+    const date = document.getElementById('blessing-date');
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(birthdayDate)) {
+        const birthday = new Date(birthdayDate);
+        if (!Number.isNaN(birthday.getTime()) && birthday.toISOString().slice(0, 10) === birthdayDate) {
+            date.dateTime = birthdayDate;
+            date.textContent = new Intl.DateTimeFormat('zh-CN', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                timeZone: 'UTC',
+            }).format(birthday);
+        }
+    }
+
+    document.getElementById('blessing-title').textContent = title ?? _cfg.blessingTitle ?? '';
+    document.getElementById('blessing-subtitle').textContent = message ?? _cfg.blessingSubtitle ?? '';
+    document.getElementById('blessing-recipient').textContent = recipient ?? '';
+    document.getElementById('blessing-signature').textContent = signature ?? '';
+}
+
 function initApp() {
     // 从配置文件填充 HTML 内容
     document.getElementById('page-title').textContent = _cfg.siteTitle || '';
     document.getElementById('meta-description').setAttribute('content', _cfg.siteDescription || '');
-    document.getElementById('blessing-title').textContent = _cfg.blessingTitle || '';
-    document.getElementById('blessing-subtitle').textContent = _cfg.blessingSubtitle || '';
+    populateBlessing();
     DOM.instruction.textContent = TEXT.loading;
 
     // 设置视口高度（解决移动端地址栏问题）
