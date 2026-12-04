@@ -78,6 +78,8 @@ const CONFIG = {
     modelComplexity: _effects.modelComplexity ?? 1,
     minDetectionConfidence: _effects.minDetectionConfidence ?? 0.6,
     minTrackingConfidence: _effects.minTrackingConfidence ?? 0.6,
+    minDetectionConfidenceMobile: _effects.minDetectionConfidenceMobile ?? 0.5,
+    minTrackingConfidenceMobile: _effects.minTrackingConfidenceMobile ?? 0.5,
 };
 
 // 提示文案配置
@@ -554,6 +556,7 @@ const GameModule = {
             if (isPinching && isNearCandle) {
                 State.candle.targetFlameSize = 1;
                 State.gameState = 'LIT';
+                DOM.video.classList.remove('show-preview');
                 this.updateInstruction(TEXT.lit, '#ff9900');
             }
         }
@@ -875,8 +878,12 @@ const MediaPipeModule = {
         this.hands.setOptions({
             maxNumHands: 1,
             modelComplexity: CONFIG.modelComplexity,
-            minDetectionConfidence: CONFIG.minDetectionConfidence,
-            minTrackingConfidence: CONFIG.minTrackingConfidence,
+            minDetectionConfidence: State.isMobile
+                ? CONFIG.minDetectionConfidenceMobile
+                : CONFIG.minDetectionConfidence,
+            minTrackingConfidence: State.isMobile
+                ? CONFIG.minTrackingConfidenceMobile
+                : CONFIG.minTrackingConfidence,
         });
 
         this.hands.onResults(this.onResults.bind(this));
@@ -925,6 +932,7 @@ const MediaPipeModule = {
         }
 
         GameModule.updateInstruction('正在加载手势识别，请稍候…');
+        DOM.video.classList.toggle('show-preview', State.isMobile);
         this.lastVideoTime = -1;
         requestAnimationFrame(() => this.processFrame());
     },
@@ -943,7 +951,9 @@ const MediaPipeModule = {
 
             if (State.gameState === 'INIT') {
                 State.gameState = 'READY';
-                GameModule.updateInstruction(TEXT.ready);
+                GameModule.updateInstruction(State.isMobile
+                    ? '把整只手放进取景窗内，再做捏合手势，让 🤏 光标靠近蜡烛。'
+                    : TEXT.ready);
                 CanvasModule.updateCandlePosition();
                 AudioModule.init();
             }
@@ -956,6 +966,7 @@ const MediaPipeModule = {
         this.stream?.getTracks().forEach((track) => track.stop());
         this.stream = null;
         DOM.video.srcObject = null;
+        DOM.video.classList.remove('show-preview');
         GestureModule.reset();
         State.gameState = 'INIT';
         GameModule.updateInstruction(message);

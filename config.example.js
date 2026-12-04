@@ -97,5 +97,7 @@ const SITE_CONFIG = {
         modelComplexity: 1,
         minDetectionConfidence: 0.6,
         minTrackingConfidence: 0.6,
+        minDetectionConfidenceMobile: 0.5,
+        minTrackingConfidenceMobile: 0.5,
     },
 };
