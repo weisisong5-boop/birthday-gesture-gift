@@ -1,6 +1,6 @@
 /**
- * 生日祝福手势交互网站
- * 功能：通过摄像头手势点燃蜡烛，吹气熄灭后触发庆祝动画
+ * 生日祝福互动网站
+ * 功能：点击点燃蜡烛，吹气熄灭后触发庆祝动画
  * 
  * 代码结构：
  * 1. 配置常量
@@ -10,11 +10,9 @@
  * 5. Particle 粒子类
  * 6. 音频模块（麦克风吹气检测）
  * 7. 画布模块（蛋糕绘制、尺寸计算）
- * 8. 手势检测模块
- * 9. 游戏逻辑模块
- * 10. 渲染模块
- * 11. MediaPipe 初始化
- * 12. 应用启动
+ * 8. 游戏逻辑模块
+ * 9. 渲染模块
+ * 10. 应用启动
  */
 
 'use strict';
@@ -37,14 +35,6 @@ const _effects = _cfg.effects || {};
 const _instructions = _cfg.instructions || {};
 
 const CONFIG = {
-    // 手势检测
-    lerpFactor: _effects.lerpFactor ?? 0.15,
-    pinchThreshold: _effects.pinchThreshold ?? 0.06,
-    palmOpenThreshold: _effects.palmOpenThreshold ?? 0.15,
-
-    // 交互距离
-    igniteDistance: _effects.igniteDistance ?? 80,
-
     // 吹气检测
     blowVolumeThreshold: _effects.blowVolumeThreshold ?? 35,
     blowSpeed: _effects.blowSpeed ?? 0.08,
@@ -68,27 +58,12 @@ const CONFIG = {
     cakeTopRatioMobile: _effects.cakeTopRatioMobile ?? 0.35,
     cakeTopRatioDesktop: _effects.cakeTopRatioDesktop ?? 0.30,
 
-    // 摄像头分辨率
-    cameraWidthMobile: _effects.cameraWidthMobile ?? 480,
-    cameraHeightMobile: _effects.cameraHeightMobile ?? 360,
-    cameraWidthDesktop: _effects.cameraWidthDesktop ?? 640,
-    cameraHeightDesktop: _effects.cameraHeightDesktop ?? 480,
-
-    // MediaPipe
-    modelComplexity: _effects.modelComplexity ?? 1,
-    minDetectionConfidence: _effects.minDetectionConfidence ?? 0.6,
-    minTrackingConfidence: _effects.minTrackingConfidence ?? 0.6,
-    minDetectionConfidenceMobile: _effects.minDetectionConfidenceMobile ?? 0.5,
-    minTrackingConfidenceMobile: _effects.minTrackingConfidenceMobile ?? 0.5,
 };
 
 // 提示文案配置
 const TEXT = {
-    loading: _instructions.loading ?? '正在初始化摄像头...',
-    ready: _instructions.ready ?? '准备好了吗？做出【捏合🤏】手势去点燃蜡烛',
     lit: _instructions.lit ?? '闭眼许个愿吧，然后对着屏幕【吹气💨】熄灭蜡烛',
     blowHint: _instructions.blowHint ?? '💨 吹气熄灭',
-    cameraError: _instructions.cameraError ?? '摄像头启动失败，请检查权限',
 };
 
 // =============================================================================
@@ -96,8 +71,7 @@ const TEXT = {
 // =============================================================================
 
 const DOM = {
-    video: document.querySelector('.input_video'),
-    startCamera: document.getElementById('start-camera'),
+    candleControl: document.getElementById('candle-control'),
     effectCanvas: document.getElementById('effect-canvas'),
     cakeCanvas: document.getElementById('cake-canvas'),
     instruction: document.getElementById('instruction'),
@@ -113,8 +87,8 @@ const cakeCtx = DOM.cakeCanvas.getContext('2d');
 // =============================================================================
 
 const State = {
-    // 游戏状态: INIT -> READY -> LIT -> CELEBRATING -> END
-    gameState: 'INIT',
+    // 游戏状态: READY -> LIT -> CELEBRATING
+    gameState: 'READY',
 
     // 画布尺寸
     canvasWidth: 0,
@@ -126,25 +100,9 @@ const State = {
     // 帧计数器（用于降低粒子创建频率）
     frameCount: 0,
 
-    // 手势状态
-    hand: {
-        rawVisible: false,
-        smoothX: 0,
-        smoothY: 0,
-        lastX: 0,
-        lastY: 0,
-        lastTime: 0,
-        speed: 0,
-        pinchDistance: 1,
-        isPalmOpen: false,
-    },
-
     // 蜡烛状态
     candle: {
-        x: 0,
-        y: 0,
         flameSize: 0,
-        targetFlameSize: 0,
         smotherProgress: 0,  // 吹灭进度 0-1
     },
 
@@ -158,6 +116,7 @@ const State = {
 
     // 音频状态
     audio: {
+        stream: null,
         context: null,
         analyser: null,
         microphone: null,
@@ -217,7 +176,7 @@ class Particle {
     /**
      * @param {number} x - 初始 X 坐标
      * @param {number} y - 初始 Y 坐标
-     * @param {'cursor'|'fire'|'firework'} type - 粒子类型
+     * @param {'fire'|'firework'} type - 粒子类型
      */
     constructor(x, y, type) {
         this.x = x;
@@ -233,13 +192,6 @@ class Particle {
      */
     _initByType() {
         switch (this.type) {
-            case 'cursor':
-                this.vx = (Math.random() - 0.5) * 1;
-                this.vy = (Math.random() - 0.5) * 1;
-                this.size = Math.random() * 3 + 1;
-                this.decay = 0.08;
-                break;
-
             case 'fire':
                 this.vx = (Math.random() - 0.5) * 2;
                 this.vy = -Math.random() * 3 - 2; // 向上飘
@@ -291,10 +243,6 @@ class Particle {
         ctx.beginPath();
 
         switch (this.type) {
-            case 'cursor':
-                ctx.fillStyle = `rgba(0, 243, 255, ${this.life * 0.8})`;
-                break;
-
             case 'fire':
                 // 火焰渐变：内黄外红
                 const r = 255;
@@ -329,12 +277,11 @@ const AudioModule = {
      */
     async init() {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ 
-                audio: true, 
-                video: false 
-            });
-
             State.audio.context = new (window.AudioContext || window.webkitAudioContext)();
+            const ready = State.audio.context.resume().then(() => true, () => false);
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            State.audio.stream = stream;
+            if (!await ready) throw new Error('AudioContext 未启动');
             State.audio.analyser = State.audio.context.createAnalyser();
             State.audio.microphone = State.audio.context.createMediaStreamSource(stream);
 
@@ -343,11 +290,24 @@ const AudioModule = {
             State.audio.microphone.connect(State.audio.analyser);
 
             State.audio.initialized = true;
-            console.log('麦克风初始化成功');
+            return true;
         } catch (err) {
             console.error('麦克风初始化失败:', err);
-            State.audio.initialized = false;
+            this.stop();
+            return false;
         }
+    },
+
+    stop() {
+        State.audio.initialized = false;
+        State.audio.stream?.getTracks().forEach((track) => track.stop());
+        if (State.audio.context && State.audio.context.state !== 'closed') {
+            State.audio.context.close().catch(console.error);
+        }
+        State.audio.stream = null;
+        State.audio.context = null;
+        State.audio.analyser = null;
+        State.audio.microphone = null;
     },
 
     /**
@@ -386,7 +346,7 @@ const CanvasModule = {
         State.cake.image.onload = () => {
             State.cake.loaded = true;
             this.updateCakeDrawInfo();
-            this.updateCandlePosition();
+            this.positionCandleControl();
         };
         State.cake.image.src = _cfg.cakeImageSrc || 'cake.png';
     },
@@ -404,7 +364,7 @@ const CanvasModule = {
         State.canvasHeight = DOM.effectCanvas.height;
 
         this.updateCakeDrawInfo();
-        this.updateCandlePosition();
+        this.positionCandleControl();
     },
 
     /**
@@ -438,13 +398,12 @@ const CanvasModule = {
     },
 
     /**
-     * 更新蜡烛位置（图片顶部中心）
+     * 将点火按钮放在蛋糕顶部
      */
-    updateCandlePosition() {
+    positionCandleControl() {
         if (!State.cake.loaded) return;
 
-        State.candle.x = State.cake.drawInfo.x + State.cake.drawInfo.width / 2;
-        State.candle.y = State.cake.drawInfo.y;
+        DOM.candleControl.style.top = `${State.cake.drawInfo.y}px`;
     },
 
     /**
@@ -464,101 +423,26 @@ const CanvasModule = {
 };
 
 // =============================================================================
-// 8. 手势检测模块
-// =============================================================================
-
-const GestureModule = {
-    /**
-     * 处理 MediaPipe 检测到的手部关键点
-     * @param {Array} landmarks - 21 个手部关键点
-     */
-    detectGesture(landmarks) {
-        // 获取关键点
-        const indexTip = landmarks[8];   // 食指尖
-        const thumbTip = landmarks[4];   // 拇指尖
-        const middleTip = landmarks[12]; // 中指尖
-        const pinkyTip = landmarks[20];  // 小指尖
-        const wrist = landmarks[0];      // 手腕
-
-        // 坐标映射（镜像翻转）
-        const targetX = (1 - indexTip.x) * State.canvasWidth;
-        const targetY = indexTip.y * State.canvasHeight;
-
-        // 平滑处理
-        if (!State.hand.rawVisible) {
-            State.hand.smoothX = targetX;
-            State.hand.smoothY = targetY;
-        } else {
-            State.hand.smoothX = lerp(State.hand.smoothX, targetX, CONFIG.lerpFactor);
-            State.hand.smoothY = lerp(State.hand.smoothY, targetY, CONFIG.lerpFactor);
-        }
-        State.hand.rawVisible = true;
-
-        // 计算捏合距离（拇指-食指）
-        const dx = indexTip.x - thumbTip.x;
-        const dy = indexTip.y - thumbTip.y;
-        State.hand.pinchDistance = Math.sqrt(dx * dx + dy * dy);
-
-        // 计算手掌张开程度
-        const distIndex = Math.hypot(indexTip.x - wrist.x, indexTip.y - wrist.y);
-        const distMiddle = Math.hypot(middleTip.x - wrist.x, middleTip.y - wrist.y);
-        const distPinky = Math.hypot(pinkyTip.x - wrist.x, pinkyTip.y - wrist.y);
-        const avgDist = (distIndex + distMiddle + distPinky) / 3;
-        State.hand.isPalmOpen = avgDist > CONFIG.palmOpenThreshold;
-
-        // 计算手的移动速度
-        const now = Date.now();
-        if (State.hand.lastTime > 0) {
-            const dt = now - State.hand.lastTime;
-            if (dt > 0 && dt < 200) {
-                const moveDist = Math.hypot(
-                    State.hand.smoothX - State.hand.lastX,
-                    State.hand.smoothY - State.hand.lastY
-                );
-                State.hand.speed = moveDist;
-            }
-        }
-
-        State.hand.lastX = State.hand.smoothX;
-        State.hand.lastY = State.hand.smoothY;
-        State.hand.lastTime = now;
-    },
-
-    /**
-     * 重置手势状态（手离开画面时）
-     */
-    reset() {
-        State.hand.rawVisible = false;
-    },
-};
-
-// =============================================================================
-// 9. 游戏逻辑模块
+// 8. 游戏逻辑模块
 // =============================================================================
 
 const GameModule = {
-    /**
-     * 更新游戏状态机
-     */
-    update() {
-        if (!State.hand.rawVisible) return;
+    async useCandleControl() {
+        if (State.gameState === 'LIT' && !DOM.candleControl.hidden) {
+            this.finishCelebration();
+            return;
+        }
+        if (State.gameState !== 'READY') return;
 
-        const distToCandle = Math.hypot(
-            State.hand.smoothX - State.candle.x,
-            State.hand.smoothY - State.candle.y
-        );
-
-        // READY -> LIT：捏合 + 靠近蜡烛
-        if (State.gameState === 'READY') {
-            const isPinching = State.hand.pinchDistance < CONFIG.pinchThreshold;
-            const isNearCandle = distToCandle < CONFIG.igniteDistance;
-
-            if (isPinching && isNearCandle) {
-                State.candle.targetFlameSize = 1;
-                State.gameState = 'LIT';
-                DOM.video.classList.remove('show-preview');
-                this.updateInstruction(TEXT.lit, '#ff9900');
-            }
+        State.gameState = 'LIT';
+        DOM.candleControl.hidden = true;
+        this.updateInstruction('请允许麦克风，然后吹灭蜡烛。', '#ff9900');
+        if (await AudioModule.init()) {
+            this.updateInstruction(TEXT.lit);
+        } else {
+            DOM.candleControl.textContent = '熄灭蜡烛';
+            DOM.candleControl.hidden = false;
+            this.updateInstruction('麦克风不可用，可以轻触熄灭蜡烛。');
         }
     },
 
@@ -583,11 +467,16 @@ const GameModule = {
 
         // 吹灭进度满，进入庆祝阶段
         if (State.candle.smotherProgress >= 1.0) {
-            State.gameState = 'CELEBRATING';
-            State.candle.targetFlameSize = 0;
-            DOM.instruction.style.opacity = 0;
-            this.startCelebration();
+            this.finishCelebration();
         }
+    },
+
+    finishCelebration() {
+        State.gameState = 'CELEBRATING';
+        DOM.candleControl.hidden = true;
+        DOM.instruction.style.opacity = 0;
+        AudioModule.stop();
+        this.startCelebration();
     },
 
     /**
@@ -650,7 +539,7 @@ const GameModule = {
 };
 
 // =============================================================================
-// 10. 渲染模块
+// 9. 渲染模块
 // =============================================================================
 
 const RenderModule = {
@@ -678,9 +567,6 @@ const RenderModule = {
 
         // 绘制火焰
         this.drawFlame();
-
-        // 绘制手势光标
-        this.drawCursor();
 
         // 绘制吹气进度条
         this.drawBlowProgress();
@@ -748,39 +634,6 @@ const RenderModule = {
                 const offsetX = (Math.random() - 0.5) * 10 * State.candle.flameSize;
                 State.particles.push(new Particle(flameX + offsetX, flameY, 'fire'));
             }
-        }
-    },
-
-    /**
-     * 绘制手势光标
-     */
-    drawCursor() {
-        if (!State.hand.rawVisible || State.gameState === 'CELEBRATING') {
-            return;
-        }
-
-        // 只在点火阶段显示捏合光标
-        if (State.gameState === 'READY' || State.gameState === 'INIT') {
-            effectCtx.save();
-            effectCtx.font = 'bold 36px sans-serif';
-            effectCtx.textAlign = 'center';
-            effectCtx.textBaseline = 'middle';
-            effectCtx.shadowBlur = 25;
-            effectCtx.shadowColor = 'rgba(0, 243, 255, 0.9)';
-            effectCtx.fillStyle = '#fff';
-            effectCtx.fillText('🤏', State.hand.smoothX, State.hand.smoothY);
-            effectCtx.restore();
-        }
-
-        // 光标拖尾（手机端降低频率）
-        const shouldCreateTrail = State.isMobile 
-            ? (State.frameCount % 3 === 0) 
-            : true;
-
-        if (shouldCreateTrail) {
-            State.particles.push(
-                new Particle(State.hand.smoothX, State.hand.smoothY, 'cursor')
-            );
         }
     },
 
@@ -857,126 +710,7 @@ const RenderModule = {
 };
 
 // =============================================================================
-// 11. MediaPipe 初始化
-// =============================================================================
-
-const MediaPipeModule = {
-    hands: null,
-    stream: null,
-    lastVideoTime: -1,
-
-    /**
-     * 初始化 MediaPipe Hands
-     */
-    init() {
-        this.hands = new Hands({
-            locateFile: (file) => {
-                return new URL(`./vendor/mediapipe/hands/${file}`, document.baseURI).href;
-            },
-        });
-
-        this.hands.setOptions({
-            maxNumHands: 1,
-            modelComplexity: CONFIG.modelComplexity,
-            minDetectionConfidence: State.isMobile
-                ? CONFIG.minDetectionConfidenceMobile
-                : CONFIG.minDetectionConfidence,
-            minTrackingConfidence: State.isMobile
-                ? CONFIG.minTrackingConfidenceMobile
-                : CONFIG.minTrackingConfidence,
-        });
-
-        this.hands.onResults(this.onResults.bind(this));
-    },
-
-    /**
-     * 处理检测结果
-     * @param {Object} results - MediaPipe 检测结果
-     */
-    onResults(results) {
-        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-            GestureModule.detectGesture(results.multiHandLandmarks[0]);
-            GameModule.update();
-        } else {
-            GestureModule.reset();
-        }
-    },
-
-    /**
-     * 启动摄像头
-     */
-    async startCamera() {
-        const width = State.isMobile 
-            ? CONFIG.cameraWidthMobile 
-            : CONFIG.cameraWidthDesktop;
-        const height = State.isMobile 
-            ? CONFIG.cameraHeightMobile 
-            : CONFIG.cameraHeightDesktop;
-
-        DOM.startCamera.hidden = true;
-        GameModule.updateInstruction(TEXT.loading);
-        try {
-            this.stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: { ideal: 'user' },
-                    width: { ideal: width },
-                    height: { ideal: height },
-                },
-                audio: false,
-            });
-            DOM.video.srcObject = this.stream;
-            await DOM.video.play();
-        } catch (err) {
-            this.showError(TEXT.cameraError, err);
-            return;
-        }
-
-        GameModule.updateInstruction('正在加载手势识别，请稍候…');
-        DOM.video.classList.toggle('show-preview', State.isMobile);
-        this.lastVideoTime = -1;
-        requestAnimationFrame(() => this.processFrame());
-    },
-
-    async processFrame() {
-        const video = DOM.video;
-        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime !== this.lastVideoTime) {
-            this.lastVideoTime = video.currentTime;
-            try {
-                await this.hands.send({ image: video });
-            } catch (err) {
-                this.hands = null;
-                this.showError('手势识别启动失败，请重试，或用手机自带浏览器打开。', err);
-                return;
-            }
-
-            if (State.gameState === 'INIT') {
-                State.gameState = 'READY';
-                GameModule.updateInstruction(State.isMobile
-                    ? '把整只手放进取景窗内，再做捏合手势，让 🤏 光标靠近蜡烛。'
-                    : TEXT.ready);
-                CanvasModule.updateCandlePosition();
-                AudioModule.init();
-            }
-        }
-        requestAnimationFrame(() => this.processFrame());
-    },
-
-    showError(message, error) {
-        console.error(message, error);
-        this.stream?.getTracks().forEach((track) => track.stop());
-        this.stream = null;
-        DOM.video.srcObject = null;
-        DOM.video.classList.remove('show-preview');
-        GestureModule.reset();
-        State.gameState = 'INIT';
-        GameModule.updateInstruction(message);
-        DOM.startCamera.hidden = false;
-        DOM.startCamera.textContent = '重试互动';
-    },
-};
-
-// =============================================================================
-// 12. 应用启动
+// 10. 应用启动
 // =============================================================================
 
 function populateBlessing() {
@@ -1032,14 +766,7 @@ function initApp() {
     // 加载蛋糕图片
     CanvasModule.loadCakeImage();
 
-    DOM.startCamera.addEventListener('click', () => {
-        try {
-            if (!MediaPipeModule.hands) MediaPipeModule.init();
-            MediaPipeModule.startCamera();
-        } catch (err) {
-            MediaPipeModule.showError('手势组件未加载，请刷新页面后重试。', err);
-        }
-    });
+    DOM.candleControl.addEventListener('click', () => GameModule.useCandleControl());
 
     // 启动渲染循环
     RenderModule.loop();
@@ -1047,7 +774,7 @@ function initApp() {
     // 延迟确保 DOM 布局完成后更新坐标
     setTimeout(() => {
         CanvasModule.resize();
-        CanvasModule.updateCandlePosition();
+        CanvasModule.positionCandleControl();
     }, 500);
 }
 

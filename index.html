@@ -10,15 +10,9 @@
     <title id="page-title"></title>
 
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="style.css">
-
-    <!-- MediaPipe Dependencies -->
-    <script src="./vendor/mediapipe/hands/hands.js"></script>
+    <link rel="stylesheet" href="style.css?v=tap">
 </head>
 <body>
-    <!-- 摄像头视频元素（隐藏，仅供 MediaPipe 使用） -->
-    <video class="input_video" autoplay muted playsinline aria-hidden="true"></video>
-
     <!-- ========== 背景特效层 ========== -->
     <div class="bg fx-aurora" aria-hidden="true"></div>
     <div class="bg fx-grid" aria-hidden="true"></div>
@@ -39,20 +33,20 @@
 
         <!-- 操作提示 -->
         <div class="container">
-            <button id="start-camera" class="instruction start-camera" type="button">开启互动</button>
             <div id="instruction" class="instruction" role="status" aria-live="polite"></div>
         </div>
+        <button id="candle-control" type="button">点燃蜡烛</button>
     </main>
 
     <!-- ========== Canvas 画布层 ========== -->
     <!-- 蛋糕画布 -->
     <canvas class="cake_canvas" id="cake-canvas" aria-hidden="true"></canvas>
-    <!-- 特效画布（粒子、火焰、光标） -->
+    <!-- 特效画布（粒子、火焰） -->
     <canvas class="output_canvas" id="effect-canvas" aria-hidden="true"></canvas>
 
     <!-- 配置文件（个人信息 & 特效参数） -->
-    <script src="config.js"></script>
+    <script src="config.js?v=tap"></script>
     <!-- Main Script -->
-    <script src="script.js"></script>
+    <script src="script.js?v=tap"></script>
 </body>
 </html>

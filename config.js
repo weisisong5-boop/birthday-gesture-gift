@@ -39,16 +39,10 @@ const SITE_CONFIG = {
     // =========================================================================
 
     instructions: {
-        // 初始化中提示
-        loading: '正在初始化摄像头...',
-        // 就绪后提示
-        ready: '准备好了吗？做出【捏合🤏】手势去点燃蜡烛',
         // 蜡烛点燃后提示
         lit: '闭眼许个愿吧，然后对着屏幕【吹气💨】熄灭蜡烛',
         // 吹气进度条旁提示
         blowHint: '💨 吹气熄灭',
-        // 摄像头启动失败提示
-        cameraError: '摄像头启动失败，请检查权限',
     },
 
     // =========================================================================
@@ -56,14 +50,6 @@ const SITE_CONFIG = {
     // =========================================================================
 
     effects: {
-        // --- 手势检测 ---
-        lerpFactor: 0.15,           // 光标平滑系数（越小越滑，越大越跟手）
-        pinchThreshold: 0.06,       // 捏合判定阈值
-        palmOpenThreshold: 0.15,    // 手掌张开判定阈值
-
-        // --- 交互距离 ---
-        igniteDistance: 80,         // 点火触发距离（像素）
-
         // --- 吹气检测 ---
         blowVolumeThreshold: 35,    // 吹气音量阈值 (0-100)
         blowSpeed: 0.08,            // 每帧有效吹气增加的进度
@@ -87,15 +73,5 @@ const SITE_CONFIG = {
         cakeTopRatioMobile: 0.35,     // 手机端蛋糕顶部位置
         cakeTopRatioDesktop: 0.30,    // 桌面端蛋糕顶部位置
 
-        // --- 摄像头分辨率 ---
-        cameraWidthMobile: 480,
-        cameraHeightMobile: 360,
-        cameraWidthDesktop: 640,
-        cameraHeightDesktop: 480,
-
-        // --- MediaPipe ---
-        modelComplexity: 1,
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.6,
     },
 };
