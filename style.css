@@ -79,7 +79,13 @@ body {
 
 /* 摄像头视频（隐藏） */
 .input_video {
-    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
 }
 
 /* 特效画布（粒子、光标） */
@@ -298,6 +304,15 @@ body {
 
 .instruction:empty {
     display: none;
+}
+
+.start-camera {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.start-camera:not([hidden]) + .instruction {
+    transform: translateY(-3.5rem);
 }
 
 /* =============================================================================

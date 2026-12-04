@@ -13,12 +13,11 @@
     <link rel="stylesheet" href="style.css">
 
     <!-- MediaPipe Dependencies -->
-    <script src="./vendor/mediapipe/camera_utils/camera_utils.js"></script>
     <script src="./vendor/mediapipe/hands/hands.js"></script>
 </head>
 <body>
     <!-- 摄像头视频元素（隐藏，仅供 MediaPipe 使用） -->
-    <video class="input_video" aria-hidden="true"></video>
+    <video class="input_video" autoplay muted playsinline aria-hidden="true"></video>
 
     <!-- ========== 背景特效层 ========== -->
     <div class="bg fx-aurora" aria-hidden="true"></div>
@@ -40,6 +39,7 @@
 
         <!-- 操作提示 -->
         <div class="container">
+            <button id="start-camera" class="instruction start-camera" type="button">开启互动</button>
             <div id="instruction" class="instruction" role="status" aria-live="polite"></div>
         </div>
     </main>

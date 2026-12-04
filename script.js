@@ -95,6 +95,7 @@ const TEXT = {
 
 const DOM = {
     video: document.querySelector('.input_video'),
+    startCamera: document.getElementById('start-camera'),
     effectCanvas: document.getElementById('effect-canvas'),
     cakeCanvas: document.getElementById('cake-canvas'),
     instruction: document.getElementById('instruction'),
@@ -858,7 +859,8 @@ const RenderModule = {
 
 const MediaPipeModule = {
     hands: null,
-    camera: null,
+    stream: null,
+    lastVideoTime: -1,
 
     /**
      * 初始化 MediaPipe Hands
@@ -904,26 +906,61 @@ const MediaPipeModule = {
             ? CONFIG.cameraHeightMobile 
             : CONFIG.cameraHeightDesktop;
 
-        this.camera = new Camera(DOM.video, {
-            onFrame: async () => {
-                await this.hands.send({ image: DOM.video });
-            },
-            width,
-            height,
-        });
-
+        DOM.startCamera.hidden = true;
+        GameModule.updateInstruction(TEXT.loading);
         try {
-            await this.camera.start();
-            State.gameState = 'READY';
-            GameModule.updateInstruction(TEXT.ready);
-            CanvasModule.updateCandlePosition();
-
-            // 同时初始化麦克风
-            AudioModule.init();
+            this.stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: { ideal: 'user' },
+                    width: { ideal: width },
+                    height: { ideal: height },
+                },
+                audio: false,
+            });
+            DOM.video.srcObject = this.stream;
+            await DOM.video.play();
         } catch (err) {
-            console.error('摄像头启动失败:', err);
-            GameModule.updateInstruction(TEXT.cameraError);
+            this.showError(TEXT.cameraError, err);
+            return;
         }
+
+        GameModule.updateInstruction('正在加载手势识别，请稍候…');
+        this.lastVideoTime = -1;
+        requestAnimationFrame(() => this.processFrame());
+    },
+
+    async processFrame() {
+        const video = DOM.video;
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime !== this.lastVideoTime) {
+            this.lastVideoTime = video.currentTime;
+            try {
+                await this.hands.send({ image: video });
+            } catch (err) {
+                this.hands = null;
+                this.showError('手势识别启动失败，请重试，或用手机自带浏览器打开。', err);
+                return;
+            }
+
+            if (State.gameState === 'INIT') {
+                State.gameState = 'READY';
+                GameModule.updateInstruction(TEXT.ready);
+                CanvasModule.updateCandlePosition();
+                AudioModule.init();
+            }
+        }
+        requestAnimationFrame(() => this.processFrame());
+    },
+
+    showError(message, error) {
+        console.error(message, error);
+        this.stream?.getTracks().forEach((track) => track.stop());
+        this.stream = null;
+        DOM.video.srcObject = null;
+        GestureModule.reset();
+        State.gameState = 'INIT';
+        GameModule.updateInstruction(message);
+        DOM.startCamera.hidden = false;
+        DOM.startCamera.textContent = '重试互动';
     },
 };
 
@@ -959,7 +996,6 @@ function initApp() {
     document.getElementById('page-title').textContent = _cfg.siteTitle || '';
     document.getElementById('meta-description').setAttribute('content', _cfg.siteDescription || '');
     populateBlessing();
-    DOM.instruction.textContent = TEXT.loading;
 
     // 设置视口高度（解决移动端地址栏问题）
     setViewportHeight();
@@ -985,11 +1021,14 @@ function initApp() {
     // 加载蛋糕图片
     CanvasModule.loadCakeImage();
 
-    // 初始化 MediaPipe
-    MediaPipeModule.init();
-
-    // 启动摄像头
-    MediaPipeModule.startCamera();
+    DOM.startCamera.addEventListener('click', () => {
+        try {
+            if (!MediaPipeModule.hands) MediaPipeModule.init();
+            MediaPipeModule.startCamera();
+        } catch (err) {
+            MediaPipeModule.showError('手势组件未加载，请刷新页面后重试。', err);
+        }
+    });
 
     // 启动渲染循环
     RenderModule.loop();
